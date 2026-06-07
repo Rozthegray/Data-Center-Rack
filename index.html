@@ -14,7 +14,7 @@
             color: #c9d1d9; 
         }
 
-        /* Responsive UI Panel */
+        /* Responsive UI Container */
         #ui-container {
             position: absolute;
             top: 0;
@@ -62,20 +62,60 @@
             justify-content: space-between;
             align-items: flex-end;
             gap: 20px;
+            width: 100%;
         }
 
-        /* Dynamic Information Display */
+        /* Dynamic Information Display (Sleeker, Non-obstructive) */
         #info-panel {
             flex: 1;
-            max-width: 350px;
+            max-width: 320px;
             display: none; /* Hidden until a component is clicked */
             border-left: 4px solid #2ea043;
+            position: relative;
+            transition: max-height 0.3s ease;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
         }
 
         #info-panel h2 {
-            margin: 0 0 10px 0;
+            margin: 0;
             color: #2ea043;
-            font-size: 1.2rem;
+            font-size: 1.1rem;
+        }
+
+        /* Minimize & Close Window Controls */
+        .window-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            color: #8b949e;
+            cursor: pointer;
+            font-size: 0.9rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .action-btn:hover {
+            background: #30363d;
+            color: #ffffff;
+        }
+
+        #info-body {
+            transition: opacity 0.2s ease;
+        }
+
+        #info-body.collapsed {
+            display: none;
         }
 
         /* Interactive Buttons */
@@ -120,7 +160,7 @@
         /* Mobile Adjustments */
         @media (max-width: 768px) {
             #bottom-section {
-                flex-direction: column;
+                flex-direction: column-reverse;
                 align-items: stretch;
             }
             header {
@@ -139,16 +179,24 @@
     <div id="ui-container">
         <header class="panel">
             <h1>Group 15: Data Center Rack</h1>
-            <p>Interactive 42U Server Rack Infrastructure. Rotate, zoom, and <strong>click on any component</strong> to view networking and server specifications.</p>
+            <p>Interactive 42U Server Rack Infrastructure. Rotate, zoom, and <strong>click on any component</strong> to view specifications.</p>
         </header>
 
         <div id="bottom-section">
             <div id="info-panel" class="panel">
-                <h2 id="component-name">Component Name</h2>
-                <p id="component-desc" style="font-size: 0.9rem; margin-bottom: 10px;">Description here.</p>
-                <div style="font-size: 0.85rem; color: #8b949e;">
-                    <strong>Type:</strong> <span id="component-type"></span><br>
-                    <strong>Size:</strong> <span id="component-size"></span>
+                <div class="panel-header">
+                    <h2 id="component-name">Component Name</h2>
+                    <div class="window-actions">
+                        <button class="action-btn" id="btn-minimize" title="Collapse">_</button>
+                        <button class="action-btn" id="btn-close" title="Close">X</button>
+                    </div>
+                </div>
+                <div id="info-body">
+                    <p id="component-desc" style="font-size: 0.85rem; margin: 0 0 10px 0; line-height: 1.4;">Description here.</p>
+                    <div style="font-size: 0.8rem; color: #8b949e;">
+                        <strong>Type:</strong> <span id="component-type"></span><br>
+                        <strong>Size:</strong> <span id="component-size"></span>
+                    </div>
                 </div>
             </div>
 
@@ -193,7 +241,7 @@
         dirLight.position.set(10, 20, 10);
         scene.add(dirLight);
 
-        // 3. Rack Geometry Variables (EIA-310 Standard approximation)
+        // 3. Rack Geometry Variables
         const RACK_WIDTH = 6;
         const RACK_DEPTH = 10;
         const RACK_HEIGHT = 21; // Represents 42U
@@ -211,9 +259,8 @@
         rackGroup.add(frame);
 
         // 4. Equipment Generation Function
-        // This function mounts geometric boxes into specific 'U' slots
         function mountEquipment(uStart, uSize, colorHex, data) {
-            const height = (uSize * U_HEIGHT) - 0.05; // -0.05 creates physical clearance gaps
+            const height = (uSize * U_HEIGHT) - 0.05; // clearance gaps
             const geometry = new THREE.BoxGeometry(RACK_WIDTH, height, RACK_DEPTH);
             const material = new THREE.MeshPhongMaterial({ 
                 color: colorHex, 
@@ -222,11 +269,9 @@
             });
             const mesh = new THREE.Mesh(geometry, material);
 
-            // Calculate Y position based on U-slot
             const yPos = (-RACK_HEIGHT / 2) + (uStart * U_HEIGHT) + (height / 2) + 0.2;
             mesh.position.set(0, yPos, 0);
 
-            // Attach metadata to the mesh object for UI retrieval
             mesh.userData = {
                 name: data.name,
                 desc: data.desc,
@@ -234,7 +279,7 @@
                 size: `${uSize}U`
             };
 
-            // Create a simple "front panel" indicator
+            // Front panel plate
             const frontPanelGeo = new THREE.BoxGeometry(RACK_WIDTH + 0.1, height * 0.8, 0.1);
             const frontPanelMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
             const frontPanel = new THREE.Mesh(frontPanelGeo, frontPanelMat);
@@ -245,46 +290,21 @@
             interactableObjects.push(mesh);
         }
 
-        // 5. Populate the Rack (Group 15 Specifications)
-        // Power & Backup
-        mountEquipment(0, 4, 0x161b22, {
-            name: "Enterprise UPS", desc: "Uninterruptible Power Supply. Provides emergency power to the rack via heavy battery arrays.", type: "Power Backup"
-        });
-        
-        // Data Storage
-        mountEquipment(5, 4, 0x24292e, {
-            name: "SAN Storage Array", desc: "Storage Area Network holding raw hard drives (HDDs/SSDs) for cluster volume management.", type: "Storage"
-        });
+        // 5. Populate the Rack
+        mountEquipment(0, 4, 0x161b22, { name: "Enterprise UPS", desc: "Uninterruptible Power Supply. Provides emergency hardware run-time arrays.", type: "Power Backup" });
+        mountEquipment(5, 4, 0x24292e, { name: "SAN Storage Array", desc: "Storage Area Network holding raw hard drives (HDDs/SSDs) for cluster architecture.", type: "Storage" });
 
-        // Compute Nodes
         for(let i=0; i<4; i++) {
-            mountEquipment(10 + (i*2), 1, 0x1f6feb, {
-                name: `Compute Node 0${i+1}`, desc: "High-density 1U server handling application logic and virtualization workloads.", type: "Server"
-            });
+            mountEquipment(10 + (i*2), 1, 0x1f6feb, { name: `Compute Node 0${i+1}`, desc: "High-density 1U server handling application logic and cloud hypervisors.", type: "Server" });
         }
 
-        // Database Servers
-        mountEquipment(19, 2, 0x8957e5, {
-            name: "Primary DB Server", desc: "High-IOPS server hosting main relational databases.", type: "Database"
-        });
-        mountEquipment(21, 2, 0x8957e5, {
-            name: "Failover DB Server", desc: "Redundant database server synchronized for high availability.", type: "Database"
-        });
+        mountEquipment(19, 2, 0x8957e5, { name: "Primary DB Server", desc: "High-IOPS processing server hosting production relational databases.", type: "Database" });
+        mountEquipment(21, 2, 0x8957e5, { name: "Failover DB Server", desc: "Redundant secondary database environment for continuous high availability.", type: "Database" });
+        mountEquipment(28, 2, 0x484f58, { name: "KVM Switch Console", desc: "Keyboard, Video, Mouse unit for direct manual data center engineering access.", type: "Management" });
+        mountEquipment(38, 1, 0xd73a49, { name: "Cat6 Patch Panel", desc: "Terminates physical structured ethernet routing lines.", type: "Network Passive" });
+        mountEquipment(40, 1, 0x2ea043, { name: "Top-of-Rack (ToR) Switch", desc: "Layer 3 core fabric high-capacity switch routing system data frames.", type: "Network Active" });
 
-        // Management & Networking
-        mountEquipment(28, 2, 0x484f58, {
-            name: "KVM Switch Console", desc: "Keyboard, Video, Mouse unit for local hardware administration.", type: "Management"
-        });
-        
-        mountEquipment(38, 1, 0xd73a49, {
-            name: "Cat6 Patch Panel", desc: "Terminates physical ethernet cable runs from external environments.", type: "Network Passive"
-        });
-        
-        mountEquipment(40, 1, 0x2ea043, {
-            name: "Top-of-Rack (ToR) Switch", desc: "Layer 3 core switch connecting all rack servers to the main network fabric.", type: "Network Active"
-        });
-
-        // 6. Thermal Airflow Particle System (Educative Animation)
+        // 6. Thermal Airflow Particle System
         const particleCount = 400;
         const particlesGeo = new THREE.BufferGeometry();
         const posArray = new Float32Array(particleCount * 3);
@@ -299,8 +319,7 @@
             transparent: true,
             opacity: 0.8,
             blending: THREE.AdditiveBlending,
-            vertexColors: false,
-            color: 0x58a6ff // Cold air color
+            color: 0x58a6ff
         });
 
         const particleSystem = new THREE.Points(particlesGeo, particlesMat);
@@ -315,19 +334,38 @@
             this.innerText = airflowActive ? "Disable Airflow" : "Toggle Thermal Airflow";
         });
 
-        // 7. Raycaster (Interaction / Clicking)
+        // 7. UI Controls (Minimize & Close handlers)
+        const infoPanel = document.getElementById('info-panel');
+        const infoBody = document.getElementById('info-body');
+        const btnMinimize = document.getElementById('btn-minimize');
+        const btnClose = document.getElementById('btn-close');
+        let isCollapsed = false;
+
+        btnMinimize.addEventListener('click', (e) => {
+            e.stopPropagation(); // Prevent canvas clicking conflicts
+            isCollapsed = !isCollapsed;
+            infoBody.classList.toggle('collapsed', isCollapsed);
+            btnMinimize.innerText = isCollapsed ? "▢" : "_";
+        });
+
+        btnClose.addEventListener('click', (e) => {
+            e.stopPropagation();
+            infoPanel.style.display = 'none';
+        });
+
+        // 8. Raycaster (Interaction Mechanics)
         const raycaster = new THREE.Raycaster();
         const mouse = new THREE.Vector2();
-        const infoPanel = document.getElementById('info-panel');
         let selectedObject = null;
         let originalColor = null;
 
         function onPointerDown(event) {
-            // Calculate mouse position in normalized device coordinates (-1 to +1)
+            // Check if user clicked a UI layer element
+            if (event.target.closest('.panel') || event.target.tagName === 'BUTTON') return;
+
             let clientX = event.clientX;
             let clientY = event.clientY;
 
-            // Handle touch events for mobile
             if(event.touches && event.touches.length > 0) {
                 clientX = event.touches[0].clientX;
                 clientY = event.touches[0].clientY;
@@ -340,65 +378,60 @@
             const intersects = raycaster.intersectObjects(interactableObjects);
 
             if (intersects.length > 0) {
-                // Reset previous selection color
                 if(selectedObject) {
                     selectedObject.material.color.setHex(originalColor);
                 }
 
-                // Highlight new selection
                 selectedObject = intersects[0].object;
                 originalColor = selectedObject.material.color.getHex();
-                selectedObject.material.color.setHex(0xffffff); // Flash white
+                selectedObject.material.color.setHex(0xffffff);
 
-                // Update UI Data
                 const data = selectedObject.userData;
                 document.getElementById('component-name').innerText = data.name;
                 document.getElementById('component-desc').innerText = data.desc;
                 document.getElementById('component-type').innerText = data.type;
                 document.getElementById('component-size').innerText = data.size;
+                
                 infoPanel.style.display = 'block';
+                // Reset state to open description when changing items
+                isCollapsed = false;
+                infoBody.classList.remove('collapsed');
+                btnMinimize.innerText = "_";
             }
         }
 
         window.addEventListener('mousedown', onPointerDown);
         window.addEventListener('touchstart', onPointerDown, {passive: false});
 
-        // Camera Reset Button
         document.getElementById('btn-reset').addEventListener('click', () => {
             camera.position.copy(initialCameraPos);
             controls.target.set(0,0,0);
         });
 
-        // 8. Responsive Design Handling
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
-        // Remove loading text once initialized
         document.getElementById('loader').style.opacity = "0";
 
         // 9. Animation Loop
         function animate() {
             requestAnimationFrame(animate);
-            controls.update(); // Required if damping is enabled
+            controls.update();
 
-            // Airflow Animation Logic
             if (airflowActive) {
                 const positions = particleSystem.geometry.attributes.position.array;
                 for (let i = 0; i < particleCount; i++) {
-                    // Move air from front (positive Z) to back (negative Z)
                     positions[i * 3 + 2] -= 0.12; 
 
-                    // Reset particle when it exits the rear of the rack
                     if (positions[i * 3 + 2] < -10) {
-                        positions[i * 3 + 2] = 10; // Reset to front
-                        positions[i * 3 + 0] = (Math.random() - 0.5) * RACK_WIDTH; // Randomize X
-                        positions[i * 3 + 1] = (Math.random() - 0.5) * RACK_HEIGHT; // Randomize Y
+                        positions[i * 3 + 2] = 10; 
+                        positions[i * 3 + 0] = (Math.random() - 0.5) * RACK_WIDTH; 
+                        positions[i * 3 + 1] = (Math.random() - 0.5) * RACK_HEIGHT; 
                     }
 
-                    // Dynamic coloring: Blue (cool) at front, Red (hot) at back
                     const zPos = positions[i * 3 + 2];
                     const heatFactor = (10 - zPos) / 20; 
                     particlesMat.color.setRGB(heatFactor, 0.2, 1 - heatFactor);
@@ -409,7 +442,6 @@
             renderer.render(scene, camera);
         }
 
-        // Start the Engine
         animate();
     </script>
 </body>
